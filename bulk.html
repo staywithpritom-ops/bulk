@@ -1,1 +1,948 @@
 
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>UID Filter & Checker</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8'
+                        }
+                    },
+                    boxShadow: {
+                        glow: '0 20px 60px rgba(37,99,235,.15)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background:
+                radial-gradient(circle at top left, rgba(59,130,246,.12), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(139,92,246,.12), transparent 30%),
+                #f8fafc;
+        }
+
+        .glass {
+            background: rgba(255,255,255,.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg,#2563eb,#7c3aed);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        textarea {
+            scrollbar-width: thin;
+        }
+
+        .drop-active {
+            border-color: #2563eb !important;
+            background: #eff6ff !important;
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+
+<body class="min-h-screen text-slate-800">
+
+<div class="max-w-6xl mx-auto px-4 py-8 md:py-12">
+
+    <!-- Header -->
+    <div class="text-center mb-10">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-sm font-semibold mb-4">
+            <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+            UID DATA TOOL
+        </div>
+
+        <h1 class="text-3xl md:text-5xl font-black tracking-tight mb-3">
+            UID <span class="gradient-text">Filter & Checker</span>
+        </h1>
+
+        <p class="text-slate-500 max-w-2xl mx-auto">
+            TXT অথবা Excel ফাইল থেকে UID সংগ্রহ, সিরিজ অনুযায়ী filter,
+            duplicate detection এবং export করুন।
+        </p>
+    </div>
+
+
+    <!-- Upload Card -->
+    <div class="glass rounded-3xl border border-white shadow-glow p-5 md:p-8 mb-6">
+
+        <div
+            id="dropZone"
+            class="border-2 border-dashed border-blue-300 rounded-2xl p-8 md:p-12 text-center bg-blue-50/60 transition-all duration-200"
+        >
+
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-600 text-white flex items-center justify-center text-3xl shadow-lg shadow-blue-200 mb-5">
+                ↑
+            </div>
+
+            <h2 class="text-xl font-bold mb-2">
+                File Upload করুন
+            </h2>
+
+            <p class="text-sm text-slate-500 mb-6">
+                .TXT অথবা .XLSX ফাইল এখানে drag & drop করতে পারেন
+            </p>
+
+            <label
+                for="fileInput"
+                class="cursor-pointer inline-flex items-center justify-center px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition shadow-lg shadow-blue-200"
+            >
+                Browse File
+            </label>
+
+            <input
+                type="file"
+                id="fileInput"
+                accept=".txt,.xlsx,.xls"
+                class="hidden"
+            >
+
+            <p id="fileName" class="mt-4 text-sm font-medium text-slate-600">
+                কোনো ফাইল নির্বাচিত হয়নি
+            </p>
+        </div>
+    </div>
+
+
+    <!-- Statistics -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+
+        <div class="glass rounded-2xl border border-white shadow-sm p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase">
+                Total Lines
+            </p>
+            <p id="statTotal" class="text-2xl font-black mt-1">0</p>
+        </div>
+
+        <div class="glass rounded-2xl border border-white shadow-sm p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase">
+                61 Series
+            </p>
+            <p id="stat61" class="text-2xl font-black text-blue-600 mt-1">0</p>
+        </div>
+
+        <div class="glass rounded-2xl border border-white shadow-sm p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase">
+                1000 Series
+            </p>
+            <p id="stat1000" class="text-2xl font-black text-purple-600 mt-1">0</p>
+        </div>
+
+        <div class="glass rounded-2xl border border-white shadow-sm p-5">
+            <p class="text-xs font-semibold text-slate-400 uppercase">
+                Duplicates
+            </p>
+            <p id="statDuplicate" class="text-2xl font-black text-orange-500 mt-1">0</p>
+        </div>
+
+    </div>
+
+
+    <!-- Filter Results -->
+    <div class="grid lg:grid-cols-2 gap-6 mb-6">
+
+        <!-- 61 -->
+        <section class="glass rounded-3xl border border-white shadow-glow overflow-hidden">
+
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-blue-500 uppercase tracking-wider">
+                        Series
+                    </p>
+                    <h2 class="text-xl font-black">
+                        61...
+                    </h2>
+                </div>
+
+                <span
+                    id="count61"
+                    class="px-3 py-1.5 rounded-full bg-blue-100 text-blue-700 text-sm font-bold"
+                >
+                    0
+                </span>
+            </div>
+
+            <div class="p-5">
+
+                <textarea
+                    id="preview61"
+                    readonly
+                    placeholder="61... সিরিজের data এখানে দেখা যাবে..."
+                    class="w-full h-52 resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs outline-none focus:ring-2 focus:ring-blue-200"
+                ></textarea>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+
+                    <button
+                        onclick="downloadData('61','txt')"
+                        class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-semibold transition"
+                    >
+                        TXT
+                    </button>
+
+                    <button
+                        onclick="downloadData('61','excel')"
+                        class="rounded-xl bg-green-700 hover:bg-green-800 text-white py-3 font-semibold transition"
+                    >
+                        Excel
+                    </button>
+
+                </div>
+            </div>
+        </section>
+
+
+        <!-- 1000 -->
+        <section class="glass rounded-3xl border border-white shadow-glow overflow-hidden">
+
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-purple-500 uppercase tracking-wider">
+                        Series
+                    </p>
+                    <h2 class="text-xl font-black">
+                        1000...
+                    </h2>
+                </div>
+
+                <span
+                    id="count1000"
+                    class="px-3 py-1.5 rounded-full bg-purple-100 text-purple-700 text-sm font-bold"
+                >
+                    0
+                </span>
+            </div>
+
+            <div class="p-5">
+
+                <textarea
+                    id="preview1000"
+                    readonly
+                    placeholder="1000... সিরিজের data এখানে দেখা যাবে..."
+                    class="w-full h-52 resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs outline-none focus:ring-2 focus:ring-purple-200"
+                ></textarea>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+
+                    <button
+                        onclick="downloadData('1000','txt')"
+                        class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-semibold transition"
+                    >
+                        TXT
+                    </button>
+
+                    <button
+                        onclick="downloadData('1000','excel')"
+                        class="rounded-xl bg-green-700 hover:bg-green-800 text-white py-3 font-semibold transition"
+                    >
+                        Excel
+                    </button>
+
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+
+    <!-- Safe UID Checker -->
+    <section class="glass rounded-3xl border border-white shadow-glow overflow-hidden mb-6">
+
+        <div class="p-6 border-b border-slate-100">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+
+                <div>
+                    <p class="text-xs font-bold text-indigo-500 uppercase tracking-wider">
+                        Local Checker
+                    </p>
+
+                    <h2 class="text-2xl font-black">
+                        UID Format Checker
+                    </h2>
+
+                    <p class="text-sm text-slate-500 mt-1">
+                        Uploaded file-এর numeric UID, duplicate এবং malformed entry পরীক্ষা করবে।
+                    </p>
+                </div>
+
+                <button
+                    id="runChecker"
+                    onclick="runChecker()"
+                    class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-lg shadow-indigo-200"
+                >
+                    Check File
+                </button>
+
+            </div>
+        </div>
+
+
+        <!-- Checker stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-5 bg-slate-50/70">
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-100">
+                <p class="text-xs text-slate-400 font-bold">Checked</p>
+                <p id="checkedCount" class="text-2xl font-black mt-1">0</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-100">
+                <p class="text-xs text-slate-400 font-bold">Valid Format</p>
+                <p id="validCount" class="text-2xl font-black text-emerald-600 mt-1">0</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-100">
+                <p class="text-xs text-slate-400 font-bold">Invalid</p>
+                <p id="invalidCount" class="text-2xl font-black text-red-500 mt-1">0</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-100">
+                <p class="text-xs text-slate-400 font-bold">Duplicate</p>
+                <p id="checkerDuplicate" class="text-2xl font-black text-orange-500 mt-1">0</p>
+            </div>
+
+        </div>
+
+
+        <!-- Active / Invalid style results -->
+        <div class="grid lg:grid-cols-2 gap-5 p-5">
+
+            <div>
+                <div class="flex justify-between mb-2">
+                    <h3 class="font-bold text-emerald-700">
+                        Valid Numeric IDs
+                    </h3>
+
+                    <button
+                        onclick="downloadChecker('valid')"
+                        class="text-xs font-bold text-emerald-600 hover:underline"
+                    >
+                        Download
+                    </button>
+                </div>
+
+                <textarea
+                    id="validPreview"
+                    readonly
+                    class="w-full h-52 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 font-mono text-xs"
+                    placeholder="Valid numeric IDs..."
+                ></textarea>
+            </div>
+
+
+            <div>
+                <div class="flex justify-between mb-2">
+                    <h3 class="font-bold text-red-600">
+                        Invalid / Duplicate
+                    </h3>
+
+                    <button
+                        onclick="downloadChecker('invalid')"
+                        class="text-xs font-bold text-red-500 hover:underline"
+                    >
+                        Download
+                    </button>
+                </div>
+
+                <textarea
+                    id="invalidPreview"
+                    readonly
+                    class="w-full h-52 rounded-2xl border border-red-100 bg-red-50/40 p-4 font-mono text-xs"
+                    placeholder="Invalid entries..."
+                ></textarea>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- Footer -->
+    <footer class="text-center text-sm text-slate-400 py-5">
+        Runs locally in your browser • No uploaded file is sent to a server
+    </footer>
+
+</div>
+
+
+<script>
+
+let allLines = [];
+let list61 = [];
+let list1000 = [];
+
+let checkerValid = [];
+let checkerInvalid = [];
+
+
+// =============================
+// FILE HANDLING
+// =============================
+
+const fileInput = document.getElementById("fileInput");
+const dropZone = document.getElementById("dropZone");
+
+fileInput.addEventListener("change", function () {
+    if (this.files[0]) {
+        handleFile(this.files[0]);
+    }
+});
+
+
+// Drag & Drop
+["dragenter", "dragover"].forEach(eventName => {
+
+    dropZone.addEventListener(eventName, e => {
+        e.preventDefault();
+        dropZone.classList.add("drop-active");
+    });
+
+});
+
+["dragleave", "drop"].forEach(eventName => {
+
+    dropZone.addEventListener(eventName, e => {
+        e.preventDefault();
+        dropZone.classList.remove("drop-active");
+    });
+
+});
+
+dropZone.addEventListener("drop", e => {
+
+    const file = e.dataTransfer.files[0];
+
+    if (file) {
+        handleFile(file);
+    }
+
+});
+
+
+// =============================
+// READ FILE
+// =============================
+
+function handleFile(file) {
+
+    if (!file) return;
+
+    document.getElementById("fileName").innerText =
+        `Selected: ${file.name}`;
+
+    const extension =
+        file.name.split(".").pop().toLowerCase();
+
+    if (extension === "txt") {
+
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+            processText(e.target.result);
+        };
+
+        reader.readAsText(file);
+
+    }
+
+    else if (
+        extension === "xlsx" ||
+        extension === "xls"
+    ) {
+
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+
+            try {
+
+                const workbook =
+                    XLSX.read(e.target.result, {
+                        type: "array"
+                    });
+
+                let lines = [];
+
+                workbook.SheetNames.forEach(sheetName => {
+
+                    const sheet =
+                        workbook.Sheets[sheetName];
+
+                    const rows =
+                        XLSX.utils.sheet_to_json(
+                            sheet,
+                            {
+                                header: 1,
+                                defval: ""
+                            }
+                        );
+
+                    rows.forEach(row => {
+
+                        row.forEach(cell => {
+
+                            const value =
+                                String(cell).trim();
+
+                            if (value) {
+                                lines.push(value);
+                            }
+
+                        });
+
+                    });
+
+                });
+
+                processText(lines.join("\n"));
+
+            } catch (error) {
+
+                alert(
+                    "Excel file পড়তে সমস্যা হয়েছে।"
+                );
+
+            }
+
+        };
+
+        reader.readAsArrayBuffer(file);
+
+    }
+
+    else {
+
+        alert(
+            "শুধুমাত্র TXT অথবা XLSX/XLS file supported."
+        );
+
+    }
+}
+
+
+// =============================
+// PROCESS DATA
+// =============================
+
+function processText(text) {
+
+    const lines =
+        text
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(Boolean);
+
+    allLines = lines;
+
+    list61 = [];
+    list1000 = [];
+
+    const uidSet = new Set();
+    let duplicateCount = 0;
+
+
+    lines.forEach(line => {
+
+        const idMatch =
+            line.match(/^(\d+)/);
+
+        if (!idMatch) return;
+
+        const id =
+            idMatch[1];
+
+
+        if (id.startsWith("61")) {
+
+            list61.push(line);
+
+        }
+
+        else if (id.startsWith("1000")) {
+
+            list1000.push(line);
+
+        }
+
+
+        // Duplicate detection
+        if (uidSet.has(id)) {
+
+            duplicateCount++;
+
+        } else {
+
+            uidSet.add(id);
+
+        }
+
+    });
+
+
+    // Statistics
+
+    document.getElementById("statTotal").innerText =
+        lines.length;
+
+    document.getElementById("stat61").innerText =
+        list61.length;
+
+    document.getElementById("stat1000").innerText =
+        list1000.length;
+
+    document.getElementById("statDuplicate").innerText =
+        duplicateCount;
+
+
+    // 61
+
+    document.getElementById("count61").innerText =
+        list61.length;
+
+    document.getElementById("preview61").value =
+        list61.join("\n");
+
+
+    // 1000
+
+    document.getElementById("count1000").innerText =
+        list1000.length;
+
+    document.getElementById("preview1000").value =
+        list1000.join("\n");
+
+
+    // Reset checker
+
+    resetChecker();
+}
+
+
+// =============================
+// LOCAL UID CHECKER
+// =============================
+
+function runChecker() {
+
+    if (!allLines.length) {
+
+        alert(
+            "আগে একটি TXT/XLSX file upload করুন।"
+        );
+
+        return;
+    }
+
+
+    checkerValid = [];
+    checkerInvalid = [];
+
+    const seen = new Set();
+    const duplicateEntries = [];
+
+
+    allLines.forEach(line => {
+
+        /*
+         * Supported:
+         * 123456789
+         *
+         * অথবা:
+         * 123456789|anything
+         */
+
+        const match =
+            line.match(/^(\d+)/);
+
+
+        if (!match) {
+
+            checkerInvalid.push(
+                `${line} ➜ Invalid numeric ID`
+            );
+
+            return;
+
+        }
+
+
+        const uid =
+            match[1];
+
+
+        if (seen.has(uid)) {
+
+            duplicateEntries.push(
+                `${uid} ➜ Duplicate`
+            );
+
+            return;
+
+        }
+
+
+        seen.add(uid);
+
+
+        if (/^\d+$/.test(uid)) {
+
+            checkerValid.push(uid);
+
+        }
+
+        else {
+
+            checkerInvalid.push(
+                `${line} ➜ Invalid`
+            );
+
+        }
+
+    });
+
+
+    checkerInvalid =
+        checkerInvalid.concat(
+            duplicateEntries
+        );
+
+
+    document.getElementById("checkedCount").innerText =
+        allLines.length;
+
+    document.getElementById("validCount").innerText =
+        checkerValid.length;
+
+    document.getElementById("invalidCount").innerText =
+        checkerInvalid.length;
+
+    document.getElementById("checkerDuplicate").innerText =
+        duplicateEntries.length;
+
+
+    document.getElementById("validPreview").value =
+        checkerValid.join("\n");
+
+    document.getElementById("invalidPreview").value =
+        checkerInvalid.join("\n");
+
+}
+
+
+// =============================
+// RESET CHECKER
+// =============================
+
+function resetChecker() {
+
+    checkerValid = [];
+    checkerInvalid = [];
+
+    document.getElementById("checkedCount").innerText = "0";
+    document.getElementById("validCount").innerText = "0";
+    document.getElementById("invalidCount").innerText = "0";
+    document.getElementById("checkerDuplicate").innerText = "0";
+
+    document.getElementById("validPreview").value = "";
+    document.getElementById("invalidPreview").value = "";
+
+}
+
+
+// =============================
+// DOWNLOAD FILTERED DATA
+// =============================
+
+function downloadData(type, format) {
+
+    const data =
+        type === "61"
+            ? list61
+            : list1000;
+
+
+    if (!data.length) {
+
+        alert(
+            "ডাউনলোড করার মতো data পাওয়া যায়নি।"
+        );
+
+        return;
+
+    }
+
+
+    const timestamp =
+        Date.now();
+
+    const fileName =
+        `UID_Series_${type}_${timestamp}`;
+
+
+    // TXT
+
+    if (format === "txt") {
+
+        const blob =
+            new Blob(
+                [data.join("\n")],
+                {
+                    type:
+                        "text/plain;charset=utf-8"
+                }
+            );
+
+
+        saveBlob(
+            blob,
+            `${fileName}.txt`
+        );
+
+    }
+
+
+    // Excel
+
+    else {
+
+        const excelData =
+            data.map(item => {
+
+                const parts =
+                    item.split("|");
+
+                return {
+
+                    UID:
+                        parts[0] || "",
+
+                    Data:
+                        parts
+                            .slice(1)
+                            .join("|") || ""
+
+                };
+
+            });
+
+
+        const worksheet =
+            XLSX.utils.json_to_sheet(
+                excelData
+            );
+
+        const workbook =
+            XLSX.utils.book_new();
+
+
+        XLSX.utils.book_append_sheet(
+            workbook,
+            worksheet,
+            `Series ${type}`
+        );
+
+
+        XLSX.writeFile(
+            workbook,
+            `${fileName}.xlsx`
+        );
+
+    }
+
+}
+
+
+// =============================
+// DOWNLOAD CHECKER RESULT
+// =============================
+
+function downloadChecker(type) {
+
+    const data =
+        type === "valid"
+            ? checkerValid
+            : checkerInvalid;
+
+
+    if (!data.length) {
+
+        alert(
+            "কোনো result নেই। আগে Check File চাপুন।"
+        );
+
+        return;
+
+    }
+
+
+    const blob =
+        new Blob(
+            [data.join("\n")],
+            {
+                type:
+                    "text/plain;charset=utf-8"
+            }
+        );
+
+
+    saveBlob(
+        blob,
+        `UID_${type}_${Date.now()}.txt`
+    );
+
+}
+
+
+// =============================
+// SAVE BLOB
+// =============================
+
+function saveBlob(blob, fileName) {
+
+    const url =
+        URL.createObjectURL(blob);
+
+    const link =
+        document.createElement("a");
+
+    link.href = url;
+    link.download = fileName;
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(() => {
+        URL.revokeObjectURL(url);
+    }, 1000);
+
+}
+
+</script>
+
+</body>
+</html>
